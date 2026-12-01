@@ -5,9 +5,11 @@
 // Each row of a chart: label, value (in the chart's unit, within the axis), the text shown for it, "ours" for our
 // bar, "show" to print a rival's value on its bar too. "scale": "log" puts the axis on a log scale from "min"
 // to "max" (the owner's "Linear, log at 64 MiB": only where Python's seconds would flatten every other bar).
-// Every number is copied from the source it names. The CRC-32C notes were corrected on 2026-12-01 (the owner's
-// "Correct it, say what's coming"): the 64-byte gap is the sample's code, not the call (Rust calls through a
-// pointer too), and the four-core notes say the Rust-harness entries trail; both stand until the rerun.
+// Every number is copied from the source it names. The CRC-32C rows are the run of 2026-12-01, after the owner
+// asked whether the benchmark was fair to the assembly and picked "Asm written for speed", "Loops in own language"
+// and "Read the machine code": the assembly is AsmSdk's algorithm written for speed with its timing loop in
+// assembly, and Rust's loop is Rust's own. The run of 2026-11-27 timed AsmSdk's teaching sample from a Rust loop;
+// its results README stays in the repository.
 {
   "charts": [
     {
@@ -69,72 +71,72 @@
       "question": "Checksums per second, each language at its best; more is better",
       "max": 400,
       "rows": [
-        { "label": "Assembly", "value": 105, "text": "105M", "ours": true },
+        { "label": "Assembly", "value": 358, "text": "358M", "ours": true },
         { "label": "C# loop", "value": 234, "text": "234M", "show": true },
-        { "label": "C# at its best", "value": 178, "text": "178M", "show": true },
-        { "label": "Rust", "value": 281, "text": "281M", "show": true },
-        { "label": "Go", "value": 86.7, "text": "86.7M", "show": true },
-        { "label": "JavaScript", "value": 22.8, "text": "22.8M", "show": true },
+        { "label": "C# at its best", "value": 175, "text": "175M", "show": true },
+        { "label": "Rust", "value": 358, "text": "358M", "show": true },
+        { "label": "Go", "value": 86.4, "text": "86.4M", "show": true },
+        { "label": "JavaScript", "value": 22.6, "text": "22.6M", "show": true },
         { "label": "Python", "value": 0.21, "text": "210k", "show": true }
       ],
       "ticks": [[0, "0"], [100, "100M"], [200, "200M"], [300, "300M"], [400, "400M"]],
-      "note": "Rust calls its checksum through a function pointer, as the assembly entry does; the gap is the code inside the call. Below 192 bytes AsmSdk's sample, the assembly here, runs one crc32 per loop step and reaches it through a dispatcher, where Rust's compiler unrolled eight per step; C# inlines its loop into the timing loop. Bytes allocated per call: JavaScript 16 (it boxes the 32-bit result), every other entry 0; Python's are not counted. The assembly entry is AsmSdk's teaching sample: an assembly kernel written for speed is being measured.",
-      "source": "AsmFoundation benchmarks, CRC-32C, 2026-11-27: 12 paired rounds",
-      "url": "https://github.com/AsmFoundation/AsmFoundation/tree/main/benchmarks/results/2026-11-27-i9-13900K-crc32c"
+      "note": "With every timing loop in its own language, the assembly and Rust both reach the floor: a 64-byte checksum is eight crc32, and one issues per cycle, 362.5 million a second at 2.9 GHz. The assembly is AsmSdk's algorithm written for speed; AsmSdk's teaching sample, timed here until 2026-12-01, does 110 million, one crc32 per loop step. C# inlines its simple loop but runs one crc32 a step; C# at its best calls its kernel for each checksum. Bytes allocated per call: JavaScript 16 (it boxes the 32-bit result), every other entry 0; Python's are not counted.",
+      "source": "AsmFoundation benchmarks, CRC-32C, 2026-12-01: 12 paired rounds",
+      "url": "https://github.com/AsmFoundation/AsmFoundation/tree/main/benchmarks/results/2026-12-01-i9-13900K-crc32c"
     },
     {
       "title": "CRC-32C of 64 bytes, four cores",
       "question": "Checksums per second, all four cores; more is better",
-      "max": 1250,
+      "max": 1500,
       "rows": [
-        { "label": "Assembly", "value": 385, "text": "385M", "ours": true },
-        { "label": "C# loop", "value": 911, "text": "911M", "show": true },
-        { "label": "C# at its best", "value": 685, "text": "685M", "show": true },
-        { "label": "Rust", "value": 1060, "text": "1.06G", "show": true },
-        { "label": "Go", "value": 338, "text": "338M", "show": true },
-        { "label": "JavaScript", "value": 89.0, "text": "89.0M", "show": true },
-        { "label": "Python", "value": 0.809, "text": "809k", "show": true }
+        { "label": "Assembly", "value": 1400, "text": "1.40G", "ours": true },
+        { "label": "C# loop", "value": 921, "text": "921M", "show": true },
+        { "label": "C# at its best", "value": 713, "text": "713M", "show": true },
+        { "label": "Rust", "value": 1380, "text": "1.38G", "show": true },
+        { "label": "Go", "value": 340, "text": "340M", "show": true },
+        { "label": "JavaScript", "value": 89.7, "text": "89.7M", "show": true },
+        { "label": "Python", "value": 0.808, "text": "808k", "show": true }
       ],
-      "ticks": [[0, "0"], [250, "250M"], [500, "500M"], [750, "750M"], [1000, "1G"], [1250, "1.25G"]],
-      "note": "Every entry does 3.7 to 3.9 times its one-core total on four cores: none collapses on one core once warmed up.",
-      "source": "AsmFoundation benchmarks, CRC-32C, 2026-11-27: 12 paired rounds",
-      "url": "https://github.com/AsmFoundation/AsmFoundation/tree/main/benchmarks/results/2026-11-27-i9-13900K-crc32c"
+      "ticks": [[0, "0"], [250, "250M"], [500, "500M"], [750, "750M"], [1000, "1G"], [1250, "1.25G"], [1500, "1.5G"]],
+      "note": "Every entry does 3.9 to 4.2 times its one-core total on four cores: none collapses on one core once warmed up.",
+      "source": "AsmFoundation benchmarks, CRC-32C, 2026-12-01: 12 paired rounds",
+      "url": "https://github.com/AsmFoundation/AsmFoundation/tree/main/benchmarks/results/2026-12-01-i9-13900K-crc32c"
     },
     {
       "title": "CRC-32C of 1 MiB, one core",
       "question": "GB/s, each language at its best; more is better",
       "max": 25,
       "rows": [
-        { "label": "Assembly", "value": 21.6, "text": "21.6 GB/s", "ours": true },
-        { "label": "C# loop", "value": 5.75, "text": "5.75 GB/s", "show": true },
-        { "label": "C# at its best", "value": 21.6, "text": "21.6 GB/s", "show": true },
-        { "label": "Rust", "value": 21.6, "text": "21.6 GB/s", "show": true },
+        { "label": "Assembly", "value": 21.5, "text": "21.5 GB/s", "ours": true },
+        { "label": "C# loop", "value": 5.74, "text": "5.74 GB/s", "show": true },
+        { "label": "C# at its best", "value": 21.5, "text": "21.5 GB/s", "show": true },
+        { "label": "Rust", "value": 21.4, "text": "21.4 GB/s", "show": true },
         { "label": "Go", "value": 21.3, "text": "21.3 GB/s", "show": true },
         { "label": "JavaScript", "value": 1.76, "text": "1.76 GB/s", "show": true },
-        { "label": "Python", "value": 0.0113, "text": "0.0113 GB/s", "show": true }
+        { "label": "Python", "value": 0.00842, "text": "0.00842 GB/s", "show": true }
       ],
       "ticks": [[0, "0"], [5, "5"], [10, "10"], [15, "15"], [20, "20"], [25, "25 GB/s"]],
-      "note": "C# at its best and Rust run the assembly's own algorithm in intrinsics, and Go's standard library runs Go's own assembly: all three match it. JavaScript and Python cannot reach the crc32 instruction.",
-      "source": "AsmFoundation benchmarks, CRC-32C, 2026-11-27: 12 paired rounds",
-      "url": "https://github.com/AsmFoundation/AsmFoundation/tree/main/benchmarks/results/2026-11-27-i9-13900K-crc32c"
+      "note": "C# at its best and Rust run the assembly's own algorithm in intrinsics, and Go's standard library runs Go's own assembly: all four issue one crc32 a cycle, the instruction's limit (23.2 GB/s at 2.9 GHz). JavaScript and Python cannot reach the crc32 instruction.",
+      "source": "AsmFoundation benchmarks, CRC-32C, 2026-12-01: 12 paired rounds",
+      "url": "https://github.com/AsmFoundation/AsmFoundation/tree/main/benchmarks/results/2026-12-01-i9-13900K-crc32c"
     },
     {
       "title": "CRC-32C of 1 MiB, four cores",
       "question": "GB/s, all four cores; more is better",
       "max": 100,
       "rows": [
-        { "label": "Assembly", "value": 78.3, "text": "78.3 GB/s", "ours": true },
-        { "label": "C# loop", "value": 22.2, "text": "22.2 GB/s", "show": true },
-        { "label": "C# at its best", "value": 82.5, "text": "82.5 GB/s", "show": true },
-        { "label": "Rust", "value": 79.8, "text": "79.8 GB/s", "show": true },
-        { "label": "Go", "value": 82.7, "text": "82.7 GB/s", "show": true },
-        { "label": "JavaScript", "value": 6.83, "text": "6.83 GB/s", "show": true },
-        { "label": "Python", "value": 0.0349, "text": "0.0349 GB/s", "show": true }
+        { "label": "Assembly", "value": 83.3, "text": "83.3 GB/s", "ours": true },
+        { "label": "C# loop", "value": 22.7, "text": "22.7 GB/s", "show": true },
+        { "label": "C# at its best", "value": 84.4, "text": "84.4 GB/s", "show": true },
+        { "label": "Rust", "value": 83.2, "text": "83.2 GB/s", "show": true },
+        { "label": "Go", "value": 83.4, "text": "83.4 GB/s", "show": true },
+        { "label": "JavaScript", "value": 6.95, "text": "6.95 GB/s", "show": true },
+        { "label": "Python", "value": 0.0299, "text": "0.0299 GB/s", "show": true }
       ],
       "ticks": [[0, "0"], [25, "25"], [50, "50"], [75, "75"], [100, "100 GB/s"]],
-      "note": "On four cores the assembly and Rust, both timed by the same Rust harness, trail C# and Go by 3 to 6%: their threads lose speed that C#'s and Go's keep. The harness is being reworked, and the rerun will show whether the gap stays.",
-      "source": "AsmFoundation benchmarks, CRC-32C, 2026-11-27: 12 paired rounds",
-      "url": "https://github.com/AsmFoundation/AsmFoundation/tree/main/benchmarks/results/2026-11-27-i9-13900K-crc32c"
+      "note": "The four entries at the crc32 limit tie on four cores too: C# at its best leads the assembly by 2% in the median, in 9 of 12 rounds. The 3 to 6% by which the assembly and Rust trailed in the run of 2026-11-27 did not recur.",
+      "source": "AsmFoundation benchmarks, CRC-32C, 2026-12-01: 12 paired rounds",
+      "url": "https://github.com/AsmFoundation/AsmFoundation/tree/main/benchmarks/results/2026-12-01-i9-13900K-crc32c"
     },
     {
       "title": "CRC-32C of 64 MiB from RAM, one core",
@@ -143,17 +145,17 @@
       "min": 1,
       "max": 10000,
       "rows": [
-        { "label": "Assembly", "value": 4.82, "text": "4.82 ms", "ours": true },
-        { "label": "C# loop", "value": 11.8, "text": "11.8 ms", "show": true },
-        { "label": "C# at its best", "value": 4.75, "text": "4.75 ms", "show": true },
-        { "label": "Rust", "value": 4.89, "text": "4.89 ms", "show": true },
-        { "label": "Go", "value": 4.81, "text": "4.81 ms", "show": true },
-        { "label": "JavaScript", "value": 70.0, "text": "70.0 ms", "show": true },
-        { "label": "Python", "value": 5920, "text": "5.92 s", "show": true }
+        { "label": "Assembly", "value": 5.29, "text": "5.29 ms", "ours": true },
+        { "label": "C# loop", "value": 11.9, "text": "11.9 ms", "show": true },
+        { "label": "C# at its best", "value": 5.21, "text": "5.21 ms", "show": true },
+        { "label": "Rust", "value": 5.35, "text": "5.35 ms", "show": true },
+        { "label": "Go", "value": 5.11, "text": "5.11 ms", "show": true },
+        { "label": "JavaScript", "value": 70.4, "text": "70.4 ms", "show": true },
+        { "label": "Python", "value": 8170, "text": "8.17 s", "show": true }
       ],
       "ticks": [[1, "1 ms"], [10, "10 ms"], [100, "100 ms"], [1000, "1 s"], [10000, "10 s"]],
-      "source": "AsmFoundation benchmarks, CRC-32C, 2026-11-27: 12 paired rounds",
-      "url": "https://github.com/AsmFoundation/AsmFoundation/tree/main/benchmarks/results/2026-11-27-i9-13900K-crc32c"
+      "source": "AsmFoundation benchmarks, CRC-32C, 2026-12-01: 12 paired rounds",
+      "url": "https://github.com/AsmFoundation/AsmFoundation/tree/main/benchmarks/results/2026-12-01-i9-13900K-crc32c"
     },
     {
       "title": "CRC-32C of 64 MiB from RAM, four cores",
@@ -162,18 +164,18 @@
       "min": 1,
       "max": 10000,
       "rows": [
-        { "label": "Assembly", "value": 6.63, "text": "6.63 ms", "ours": true },
-        { "label": "C# loop", "value": 12.3, "text": "12.3 ms", "show": true },
-        { "label": "C# at its best", "value": 6.36, "text": "6.36 ms", "show": true },
-        { "label": "Rust", "value": 6.77, "text": "6.77 ms", "show": true },
-        { "label": "Go", "value": 6.35, "text": "6.35 ms", "show": true },
-        { "label": "JavaScript", "value": 72.5, "text": "72.5 ms", "show": true },
-        { "label": "Python", "value": 7150, "text": "7.15 s", "show": true }
+        { "label": "Assembly", "value": 7.51, "text": "7.51 ms", "ours": true },
+        { "label": "C# loop", "value": 12.2, "text": "12.2 ms", "show": true },
+        { "label": "C# at its best", "value": 7.17, "text": "7.17 ms", "show": true },
+        { "label": "Rust", "value": 7.44, "text": "7.44 ms", "show": true },
+        { "label": "Go", "value": 7.33, "text": "7.33 ms", "show": true },
+        { "label": "JavaScript", "value": 71.7, "text": "71.7 ms", "show": true },
+        { "label": "Python", "value": 8890, "text": "8.89 s", "show": true }
       ],
       "ticks": [[1, "1 ms"], [10, "10 ms"], [100, "100 ms"], [1000, "1 s"], [10000, "10 s"]],
-      "note": "Four cores share the memory: the fastest entries reach about 40 GB/s together and each checksum takes a third longer than on one core alone; the C# loop is too slow to notice. On four cores the assembly and Rust, both timed by the same Rust harness, trail C# and Go by 3 to 6%: their threads lose speed that C#'s and Go's keep. The harness is being reworked, and the rerun will show whether the gap stays.",
-      "source": "AsmFoundation benchmarks, CRC-32C, 2026-11-27: 12 paired rounds",
-      "url": "https://github.com/AsmFoundation/AsmFoundation/tree/main/benchmarks/results/2026-11-27-i9-13900K-crc32c"
+      "note": "Four cores share the memory: the fastest entries reach 36 to 38 GB/s together and each checksum takes about 40% longer than on one core alone; the C# loop is too slow to notice.",
+      "source": "AsmFoundation benchmarks, CRC-32C, 2026-12-01: 12 paired rounds",
+      "url": "https://github.com/AsmFoundation/AsmFoundation/tree/main/benchmarks/results/2026-12-01-i9-13900K-crc32c"
     }
   ]
 }
