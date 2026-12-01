@@ -15,6 +15,19 @@
 //!
 //! The driver (`benchmarks/run.cs`) confines the process to N performance cores, so "N cores" here
 //! means N threads in a process that may use exactly N cores.
+//!
+//! **Each entry's timing loop is written in its own language** (the owner's pick "Loops in own
+//! language", 2026-12-01). The harness times a *batch* function, `batch(data, count)`: `count`
+//! checksums of `data`, each a new one, their XOR returned, the shape of the C# entry's batch
+//! function. A Rust checksum becomes one with [`per_call`], whose loop the compiler may inline the
+//! checksum into; the assembly entry hands over its own loop, written in assembly
+//! (`crc32c_fast_repeat`). Until 2026-12-01 this harness took a plain `fn(&[u8]) -> u32` and called
+//! it through the pointer once per checksum, for both entries; [`per_call`] given an opaque function
+//! pointer reproduces that shape exactly, for the runs that measure what the change is worth.
+//!
+//! **Every process checks its batch function before timing anything** ([`selftest`]): every length
+//! from 0 to 4,096 bytes at 8 alignments against a table-driven reference, and the XOR rule of
+//! counts 0, 2 and 3. The inputs' checksums are checked again before and after each window.
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::fmt::Write as _;
@@ -129,6 +142,134 @@ fn list<T>(text: &str, item: impl Fn(&str) -> Option<T>) -> Result<Vec<T>, Strin
     text.split(',').map(|s| item(s.trim()).ok_or_else(|| format!("bad list item '{s}' in '{text}'"))).collect()
 }
 
+/// Turns a function that computes one checksum into the batch function the harness times: `count`
+/// calls back to back on the same data, their XOR returned.
+///
+/// The loop is Rust's, monomorphized for `checksum`: given a function item (`per_call(crc32c)`),
+/// the compiler sees the callee and may inline it into the loop, as any Rust program's loop over
+/// many messages would; given a function pointer it cannot see through
+/// (`per_call(std::hint::black_box(f as fn(&[u8]) -> u32))`), every checksum is an indirect call,
+/// the shape this harness timed until 2026-12-01.
+///
+/// Successive checksums are independent, so the CPU may overlap them, as it would checksumming
+/// many messages. `black_box` on each call's input keeps the compiler from computing the checksum
+/// of the unchanged buffer once and reusing it: every call must really run.
+///
+/// # Arguments
+/// * `checksum` - the CRC-32C of a whole slice, a new checksum each call.
+///
+/// # Returns
+/// The batch function: `(data, count) -> XOR of count checksums of data` (0 when `count` is 0).
+pub fn per_call<F>(checksum: F) -> impl Fn(&[u8], u64) -> u32 + Copy + Send + 'static
+where
+    F: Fn(&[u8]) -> u32 + Copy + Send + 'static,
+{
+    move |data: &[u8], count: u64| {
+        let mut sink = 0u32;
+        for _ in 0..count {
+            sink ^= checksum(std::hint::black_box(data));
+        }
+        sink
+    }
+}
+
+/// CRC-32C's polynomial, bit-reflected, for the self-test's reference.
+const POLY: u32 = 0x82F6_3B78;
+
+/// The byte-wise table of the self-test's reference: entry `b` is the register after byte `b`
+/// from 0. Built here from the polynomial, independent of every entry's own code.
+///
+/// # Returns
+/// The 256 entries.
+fn reference_table() -> [u32; 256] {
+    let mut table = [0u32; 256];
+    for (b, slot) in table.iter_mut().enumerate() {
+        let mut r = b as u32;
+        for _ in 0..8 {
+            // One step of the bitwise CRC: shift right, fold P back in when a bit falls off.
+            r = (r >> 1) ^ (POLY & 0u32.wrapping_sub(r & 1));
+        }
+        *slot = r;
+    }
+    table
+}
+
+/// Checks a batch function before anything is timed: CRC-32C's check value ("123456789" gives
+/// 0xE3069283), the CRC-32C of every length from 0 to 4,096 bytes, starting at each of 8
+/// alignments, against a table-driven reference, then the XOR rule for counts 0, 2 and 3 at the
+/// lengths where the kernels change path.
+///
+/// The reference checksum of each prefix is carried forward one byte at a time, so the 32,776
+/// expected values cost 32,768 table steps; the batch function computes each from scratch. The
+/// data is splitmix64 output with a fixed seed of its own, not the timed inputs. All of it takes
+/// a few milliseconds, so every process runs it.
+///
+/// # Arguments
+/// * `batch` - the batch function the process is about to time.
+///
+/// # Returns
+/// `Ok(())` when every result matched.
+///
+/// # Errors
+/// A message naming the first length, alignment and count that gave a wrong result, or the
+/// reference itself failing CRC-32C's check value (a bug here, never in the entry).
+pub fn selftest<B>(batch: B) -> Result<(), String>
+where
+    B: Fn(&[u8], u64) -> u32,
+{
+    let table = reference_table();
+    let step = |reg: u32, byte: u8| (reg >> 8) ^ table[((reg ^ u32::from(byte)) & 0xFF) as usize];
+    let check = !b"123456789".iter().fold(!0u32, |reg, &b| step(reg, b));
+    if check != 0xE306_9283 {
+        return Err(format!("the self-test's own reference gives 0x{check:08x} for \"123456789\""));
+    }
+    // CRC-32C's standard check value, from the entry itself, before the random lengths.
+    let entry_check = batch(b"123456789", 1);
+    if entry_check != 0xE306_9283 {
+        return Err(format!("check value: 0x{entry_check:08x}, expected 0xe3069283"));
+    }
+    // 4,096 bytes from each of 8 starting offsets, so every alignment of the start is tried.
+    const LONGEST: usize = 4096;
+    let mut state: u64 = 0x5EED_C3C3_2026_1201;
+    let data: Vec<u8> = (0..LONGEST + 8)
+        .map(|_| {
+            // splitmix64, one byte of each output.
+            state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+            let mut z = state;
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            (z ^ (z >> 31)) as u8
+        })
+        .collect();
+    // The lengths where a 3-way kernel changes path (192- and 1,536-byte blocks, 64-byte groups,
+    // quadwords, bytes) and their neighbours, for the counts other than 1.
+    const EDGES: [usize; 14] = [0, 1, 7, 8, 63, 64, 65, 191, 192, 193, 1535, 1536, 1537, 4096];
+    for offset in 0..8 {
+        let mut reg = !0u32;
+        for len in 0..=LONGEST {
+            let slice = &data[offset..offset + len];
+            let expected = !reg;
+            let got = batch(slice, 1);
+            if got != expected {
+                return Err(format!("{len} bytes at offset {offset}: 0x{got:08x}, expected 0x{expected:08x}"));
+            }
+            if EDGES.contains(&len) {
+                // The XOR of an even count of equal checksums is 0, of an odd count the checksum.
+                for (count, want) in [(0u64, 0u32), (2, 0), (3, expected)] {
+                    let got = batch(slice, count);
+                    if got != want {
+                        return Err(format!("{len} bytes at offset {offset}, count {count}: 0x{got:08x}, expected 0x{want:08x}"));
+                    }
+                }
+            }
+            if len < LONGEST {
+                reg = step(reg, data[offset + len]);
+            }
+        }
+    }
+    Ok(())
+}
+
 /// One thread's share of a cell: its calls and its own measure of its window.
 pub struct Stream {
     /// Checksums completed inside the window.
@@ -137,38 +278,58 @@ pub struct Stream {
     pub seconds: f64,
 }
 
-/// Times one cell: `threads` threads run `checksum` over their own copy of `input` until the
-/// window closes.
+/// Times one cell: `threads` threads run `batch` over their own copy of `input` until the window
+/// closes.
 ///
-/// `checksum` must be a plain function: each call computes the CRC-32C of the whole slice. The
-/// threads call it back to back on the same buffer, so independent checksums may overlap in the
-/// CPU, as they would in a loop over many messages.
+/// `batch(data, count)` computes `count` checksums of `data`, each a new one, and returns their
+/// XOR ([`per_call`] makes one from a single-checksum function). The threads call it back to back
+/// on the same buffer, `count` chosen so the stop flag is read every few microseconds, so
+/// independent checksums may overlap in the CPU, as they would in a loop over many messages. A
+/// thread checks its buffer's checksum (`batch(own, 1)`) before the warm-up and after the window.
+///
+/// # Arguments
+/// * `batch` - the entry's batch function; copied into every thread.
+/// * `input` - the bytes to checksum; each thread copies them into a buffer of its own.
+/// * `expected` - their CRC-32C, from the driver's reference.
+/// * `threads` - worker threads, one per core the process may use.
+/// * `window` - how long the timed window stays open.
+/// * `warmup` - how long each thread runs before the barrier.
+///
+/// # Returns
+/// Each thread's stream (its calls and its own window) and the bytes allocated by the whole
+/// process while the windows were open.
 ///
 /// # Errors
 /// A message when a thread's checksum differs from `expected`, before or after the window, or
 /// when a thread panicked; no partial result is returned then.
-pub fn run_cell(
-    checksum: fn(&[u8]) -> u32,
+pub fn run_cell<B>(
+    batch: B,
     input: &[u8],
     expected: u32,
     threads: usize,
     window: Duration,
     warmup: Duration,
-) -> Result<(Vec<Stream>, u64), String> {
+) -> Result<(Vec<Stream>, u64), String>
+where
+    B: Fn(&[u8], u64) -> u32 + Copy + Send + 'static,
+{
     let barrier = Arc::new(Barrier::new(threads + 1));
     let stop = Arc::new(AtomicBool::new(false));
     // A batch takes microseconds at 64 bytes and is one call from 64 KiB up, so the stop flag is
     // read often enough to close the window within one batch, and rarely enough to cost nothing.
-    let batch = (65_536 / input.len().max(1)).max(1) as u64;
+    let batch_size = (65_536 / input.len().max(1)).max(1) as u64;
     let shared: Arc<Vec<u8>> = Arc::new(input.to_vec());
     let mut handles = Vec::with_capacity(threads);
     for _ in 0..threads {
-        let (barrier, stop, shared) = (barrier.clone(), stop.clone(), shared.clone());
+        // Each thread gets its own copy of the batch function (B is Copy: a function item, or a
+        // closure holding a function pointer).
+        let (barrier, stop, shared, batch_fn) = (barrier.clone(), stop.clone(), shared.clone(), batch);
         handles.push(std::thread::spawn(move || -> Result<Stream, String> {
             // The thread's own copy, allocated and written by the thread itself, so each core
             // checksums its own memory, as each request on a server would be its own buffer.
             let own: Vec<u8> = shared.as_slice().to_vec();
-            let first = checksum(&own);
+            // A batch of one is the buffer's checksum itself.
+            let first = batch_fn(&own, 1);
             if first != expected {
                 // Still take part in the barrier, so the other threads and the main thread are
                 // not left waiting; the error is reported after the window.
@@ -177,25 +338,22 @@ pub fn run_cell(
             }
             let warm_end = Instant::now() + warmup;
             while Instant::now() < warm_end {
-                for _ in 0..batch {
-                    std::hint::black_box(checksum(std::hint::black_box(&own)));
-                }
+                std::hint::black_box(batch_fn(std::hint::black_box(own.as_slice()), batch_size));
             }
             barrier.wait();
             let start = Instant::now();
             let mut calls = 0u64;
             let mut sink = 0u32;
             while !stop.load(Ordering::Relaxed) {
-                for _ in 0..batch {
-                    // black_box keeps the compiler from hoisting the checksum of an unchanged
-                    // buffer out of the loop: every call must really run.
-                    sink ^= checksum(std::hint::black_box(&own));
-                }
-                calls += batch;
+                // black_box hides the buffer from the compiler at each batch; per_call's loop
+                // hides it again at each checksum, so no checksum of the unchanged buffer is
+                // computed once and reused: every one must really run.
+                sink ^= batch_fn(std::hint::black_box(own.as_slice()), batch_size);
+                calls += batch_size;
             }
             let seconds = start.elapsed().as_secs_f64();
             std::hint::black_box(sink);
-            let last = checksum(&own);
+            let last = batch_fn(&own, 1);
             if last != expected {
                 return Err(format!("checksum after the window 0x{last:08x}, expected 0x{expected:08x}"));
             }
@@ -227,22 +385,42 @@ pub fn run_cell(
     }
 }
 
-/// Runs every cell of the command line with `checksum` and prints the protocol's lines.
+/// Checks `batch` ([`selftest`]), then runs every cell of the command line with it and prints the
+/// protocol's lines.
 ///
-/// `header` is the entry's own description (its name, kernel and anything it detected), written
-/// as JSON members without braces, for example `"entry":"rust","kernel":"3-way"`.
+/// # Arguments
+/// * `options` - the parsed command line.
+/// * `header` - the entry's own description (its name, kernel, how it is called and anything it
+///   detected), written as JSON members without braces, for example
+///   `"entry":"rust","kernel":"3-way"`. The header line adds the self-test, the thread count and
+///   the affinity mask.
+/// * `batch` - the entry's batch function ([`run_cell`] says what it computes).
+///
+/// # Returns
+/// `Ok(())` once every cell's line is printed.
 ///
 /// # Errors
-/// A message for stderr when an input cannot be read, has the wrong size, or a cell fails.
-pub fn run_all(options: &Options, header: &str, checksum: fn(&[u8]) -> u32) -> Result<(), String> {
-    println!("{{\"type\":\"header\",{header},\"threads\":{},\"affinity\":\"{}\"}}", options.threads, affinity());
+/// A message for stderr when the self-test fails (nothing is printed on stdout then), an input
+/// cannot be read or has the wrong size, or a cell fails.
+pub fn run_all<B>(options: &Options, header: &str, batch: B) -> Result<(), String>
+where
+    B: Fn(&[u8], u64) -> u32 + Copy + Send + 'static,
+{
+    // Before the header, so a process whose code is wrong prints no line the driver could take
+    // for a result.
+    selftest(batch).map_err(|e| format!("self-test failed: {e}"))?;
+    println!(
+        "{{\"type\":\"header\",{header},\"selftest\":\"every length 0-4096 at 8 offsets, counts 0-3\",\"threads\":{},\"affinity\":\"{}\"}}",
+        options.threads,
+        affinity()
+    );
     for (i, &size) in options.sizes.iter().enumerate() {
         let path = std::path::Path::new(&options.inputs).join(format!("{size}.bin"));
         let input = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         if input.len() != size {
             return Err(format!("{} holds {} bytes, not {size}", path.display(), input.len()));
         }
-        let (streams, allocated) = run_cell(checksum, &input, options.expect[i], options.threads, options.window[i], options.warmup[i])
+        let (streams, allocated) = run_cell(batch, &input, options.expect[i], options.threads, options.window[i], options.warmup[i])
             .map_err(|e| format!("{size} bytes on {} threads: {e}", options.threads))?;
         let mut line = format!("{{\"type\":\"cell\",\"size\":{size},\"threads\":{},\"streams\":[", options.threads);
         for (j, s) in streams.iter().enumerate() {

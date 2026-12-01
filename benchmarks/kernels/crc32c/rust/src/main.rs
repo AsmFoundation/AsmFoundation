@@ -5,6 +5,12 @@
 //!
 //! The process follows the kernel's timing protocol (see `common/harness.rs` and the kernel's
 //! README); `.cargo/config.toml` builds it for the machine's own CPU (`-C target-cpu=native`).
+//!
+//! Extra option: `--call inline|pointer` (default `inline`). `inline` hands the harness the
+//! checksum as a function item, so the timing loop is Rust's own and the compiler may inline the
+//! checksum into it (the owner's pick "Loops in own language", 2026-12-01). `pointer` hands it an
+//! opaque function pointer, one indirect call per checksum: the shape this entry was timed in
+//! until 2026-12-01, kept to show what the change is worth.
 
 #[path = "../../common/harness.rs"]
 mod harness;
@@ -135,10 +141,22 @@ fn main() {
         eprintln!("{e}");
         std::process::exit(2);
     });
-    // This entry takes the protocol's options only; anything else is a mistake in the command line.
-    if let Some((name, _)) = options.extra.first() {
-        eprintln!("unknown option {name}");
-        std::process::exit(2);
+    // Besides the protocol's options this entry takes --call only; anything else is a mistake in
+    // the command line.
+    let mut inline = true;
+    for (name, value) in &options.extra {
+        match (name.as_str(), value.as_str()) {
+            ("--call", "inline") => inline = true,
+            ("--call", "pointer") => inline = false,
+            ("--call", other) => {
+                eprintln!("--call {other}: inline or pointer");
+                std::process::exit(2);
+            }
+            (other, _) => {
+                eprintln!("unknown option {other}");
+                std::process::exit(2);
+            }
+        }
     }
     if !(is_x86_feature_detected!("sse4.2") && is_x86_feature_detected!("pclmulqdq")) {
         eprintln!("this entry needs SSE4.2 and PCLMULQDQ");
@@ -149,8 +167,16 @@ fn main() {
         eprintln!("check value: 0x{:08x}, expected 0xe3069283", crc32c(b"123456789"));
         std::process::exit(1);
     }
-    let header = "\"entry\":\"rust\",\"kernel\":\"3 crc32 chains per block merged with pclmulqdq, std::arch intrinsics, target-cpu=native\"";
-    if let Err(e) = harness::run_all(&options, header, crc32c) {
+    let kernel = "\"entry\":\"rust\",\"kernel\":\"3 crc32 chains per block merged with pclmulqdq, std::arch intrinsics, target-cpu=native\"";
+    let result = if inline {
+        // A function item: the harness's loop is monomorphized for it and may inline it.
+        harness::run_all(&options, &format!("{kernel},\"call\":\"inline\""), harness::per_call(crc32c))
+    } else {
+        // black_box makes the pointer opaque: one indirect call per checksum, as before 2026-12-01.
+        let pointer = std::hint::black_box(crc32c as fn(&[u8]) -> u32);
+        harness::run_all(&options, &format!("{kernel},\"call\":\"pointer\""), harness::per_call(pointer))
+    };
+    if let Err(e) = result {
         eprintln!("{e}");
         std::process::exit(1);
     }

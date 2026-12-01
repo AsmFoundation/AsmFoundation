@@ -1,0 +1,21 @@
+<Project Sdk="AsmFoundation.Sdk">
+  <!--
+    The assembly entry's kernel written for speed (the owner's pick "Asm written for speed",
+    2026-12-01): AsmSdk's Crc32C algorithm with its code laid out for speed, in crc32c_fast.asm,
+    built by the released AsmFoundation.Sdk from nuget.org (the version is in global.json) into
+    crc32c_fast.dll and libcrc32c_fast.so.
+
+    It sits beside ../lib, the sample vendored unchanged, so the benchmark can time both and
+    show what each change in the layout is worth. The exports check nothing about the CPU:
+    callers ask crc32c_fast_supported() first (the harness does, before timing).
+
+    benchmarks/run.cs builds it with: dotnet build -c Release (from this folder). The harness in
+    ../harness loads it (its library option) and picks the export and the way it is called (its
+    function and call options).
+  -->
+  <PropertyGroup>
+    <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
+    <AssemblyName>crc32c_fast</AssemblyName>
+    <ExportsFile>crc32c_fast.map</ExportsFile>
+  </PropertyGroup>
+</Project>

@@ -2,12 +2,18 @@
 // and times them against each other in paired rounds on one core and on several.
 //
 //   dotnet run benchmarks/run.cs -- crc32c [--rounds 12] [--cores 1,4] [--cpus 2,4,6,8] [--guards 3,5,7,9]
-//        [--entries asm,csharp-loop,csharp-best,rust,go,javascript,python] [--go <go.exe>] [--out <folder>] [--quick]
+//        [--entries asm,csharp-loop,csharp-best,rust,go,javascript,python,asm-sample,...] [--go <go.exe>]
+//        [--out <folder>] [--quick]
+//
+// The entries (Options.AllEntries): the seven the charts show (asm is the kernel written for speed with
+// its loop in assembly, rust the Rust kernel with its loop in Rust), then the ladder that shows what each
+// change since 2026-11-27 is worth: asm-sample (the sample in the shape published then), asm-sample-direct,
+// asm-sample-3way, asm-fast-direct, and rust-pointer (Rust in the shape published then).
 //
 // What it does, in order (the kernel's README has the protocol every entry follows):
-//   1. builds every entry: the assembly library with AsmFoundation.Sdk (dotnet build), the Rust
-//      programs with cargo, the C# entry with dotnet, the Go entry with go (JavaScript and Python
-//      run from source);
+//   1. builds every entry: the two assembly libraries (the sample and the kernel written for speed) with
+//      AsmFoundation.Sdk (dotnet build), the Rust programs with cargo, the C# entry with dotnet, the Go
+//      entry with go (JavaScript and Python run from source);
 //   2. writes the inputs (splitmix64 bytes seeded with the size) and computes each one's CRC-32C
 //      with its own reference, independent of every entry, checked against the standard check value;
 //   3. runs every entry once with short windows: a wrong checksum stops everything before timing;
@@ -94,8 +100,14 @@ internal sealed class DriverException(string message) : Exception(message);
 /// <param name="Quick">A smoke run: one round with short windows, written to a scratch folder.</param>
 internal sealed record Options(string Kernel, int Rounds, int[] Cores, int[] Cpus, int[] Guards, string[] Entries, string? GoExe, string Out, bool Quick)
 {
-    /// <summary>Every entry the CRC-32C kernel has, in the order the summary lists them.</summary>
-    public static readonly string[] AllEntries = ["asm", "csharp-loop", "csharp-best", "rust", "go", "javascript", "python"];
+    /// <summary>
+    /// Every entry the CRC-32C kernel has, in the order the summary lists them: the seven the website's charts
+    /// show, then the ladder from the shapes published on 2026-11-27 to today's (the owner's picks of
+    /// 2026-12-01, "Asm written for speed" and "Loops in own language"), each rung one change from the last.
+    /// </summary>
+    public static readonly string[] AllEntries =
+        ["asm", "csharp-loop", "csharp-best", "rust", "go", "javascript", "python",
+         "asm-sample", "asm-sample-direct", "asm-sample-3way", "asm-fast-direct", "rust-pointer"];
 
     /// <summary>Parses the command line.</summary>
     /// <param name="args">The kernel's name, then the options.</param>
@@ -264,9 +276,12 @@ internal sealed class Session(Options options)
         _versions["node"] = Tools.Output(node, "--version", Driver.Root);
         _versions["python"] = Tools.Output(python, "--version", Driver.Root);
 
-        Console.WriteLine("building the assembly library (AsmFoundation.Sdk), the C# entry, the Rust programs and the Go entry");
+        Console.WriteLine("building the assembly libraries (AsmFoundation.Sdk), the C# entry, the Rust programs and the Go entry");
         Tools.Run("dotnet", ["build", "-c", "Release", "-nodeReuse:false"], Path.Combine(_kernel, "asm", "lib"));
         string library = Path.Combine(_kernel, "asm", "lib", "bin", "Release", "freestanding", "win-x64", "crc32c.dll");
+        // The kernel written for speed, beside the sample it is measured against.
+        Tools.Run("dotnet", ["build", "-c", "Release", "-nodeReuse:false"], Path.Combine(_kernel, "asm", "fast"));
+        string fast = Path.Combine(_kernel, "asm", "fast", "bin", "Release", "freestanding", "win-x64", "crc32c_fast.dll");
         Tools.Run("dotnet", ["build", "-c", "Release", "-nodeReuse:false"], Path.Combine(_kernel, "csharp"));
         string csharp = Path.Combine(_kernel, "csharp", "bin", "Release", "net10.0", "crc32c-csharp.exe");
         // Each crate builds from its own folder, so its .cargo/config.toml applies, into a target
@@ -279,7 +294,7 @@ internal sealed class Session(Options options)
         string goOut = Path.Combine(_work, "go", "crc32c-go.exe");
         Tools.Run(go, ["build", "-trimpath", "-o", goOut, "."], Path.Combine(_kernel, "go"), ("GOTOOLCHAIN", "local"));
 
-        foreach (string built in new[] { library, csharp, goOut, _guardExe })
+        foreach (string built in new[] { library, fast, csharp, goOut, _guardExe })
         {
             if (!File.Exists(built))
             {
@@ -289,15 +304,29 @@ internal sealed class Session(Options options)
 
         string asmHarness = Path.Combine(_work, "cargo", "asm", "release", "crc32c-asm-harness.exe");
         string rust = Path.Combine(_work, "cargo", "rust", "release", "crc32c-rust.exe");
+        // Every entry's timing loop is written in its own language: the assembly's is crc32c_fast_repeat,
+        // Rust's is the harness's loop monomorphized for the checksum, C#'s its batch function, and Go's,
+        // JavaScript's and Python's their own loops. The ladder's rungs (after python) each change one
+        // thing, from the assembly entry as published on 2026-11-27 (asm-sample) up to asm.
         return new Dictionary<string, EntryCommand>
         {
-            ["asm"] = new("asm", "Assembly (AsmSdk)", asmHarness, ["--library", library], []),
+            ["asm"] = new("asm", "Assembly, written for speed, loop in assembly", asmHarness,
+                ["--library", fast, "--function", "crc32c_fast_repeat", "--call", "repeat"], []),
             ["csharp-loop"] = new("csharp-loop", "C#, simple loop", csharp, ["--variant", "loop"], DotnetTiering),
             ["csharp-best"] = new("csharp-best", "C#, at its best", csharp, ["--variant", "best"], DotnetTiering),
-            ["rust"] = new("rust", "Rust", rust, [], []),
+            ["rust"] = new("rust", "Rust, loop in Rust", rust, ["--call", "inline"], []),
             ["go"] = new("go", "Go", goOut, [], []),
             ["javascript"] = new("javascript", "JavaScript (Node.js)", node, [Path.Combine(_kernel, "javascript", "crc32c.mjs")], []),
             ["python"] = new("python", "Python", python, ["-I", Path.Combine(_kernel, "python", "crc32c.py")], []),
+            ["asm-sample"] = new("asm-sample", "Ladder 0: AsmSdk's sample through the Rust wrapper (as published 2026-11-27)", asmHarness,
+                ["--library", library, "--function", "crc32c_append", "--call", "pointer"], []),
+            ["asm-sample-direct"] = new("asm-sample-direct", "Ladder 1: the sample's crc32c_append, called directly", asmHarness,
+                ["--library", library, "--function", "crc32c_append", "--call", "direct"], []),
+            ["asm-sample-3way"] = new("asm-sample-3way", "Ladder 2: the sample's 3-way export, no dispatcher", asmHarness,
+                ["--library", library, "--function", "crc32c_append_hardware_3way", "--call", "direct"], []),
+            ["asm-fast-direct"] = new("asm-fast-direct", "Ladder 3: written for speed, one call per checksum", asmHarness,
+                ["--library", fast, "--function", "crc32c_fast_append", "--call", "direct"], []),
+            ["rust-pointer"] = new("rust-pointer", "Rust through a function pointer (as published 2026-11-27)", rust, ["--call", "pointer"], []),
         };
     }
 

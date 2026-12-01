@@ -1,0 +1,17 @@
+/*
+ * crc32c_fast's exports: the ExportsFile of Crc32CFast.asmproj, a linker version script.
+ *
+ * On Linux only the names under "global" stay in the dynamic symbol table, each versioned
+ * CRC32C_FAST_1.0, and "local: *" hides every other label (the kernel's out-of-line parts, the
+ * constants). On Windows the SDK hands the same names to lld-link as -export: directives.
+ * The library is the benchmarks' own entry, not a published package: the version node only
+ * keeps the file in the form the SDK reads.
+ */
+CRC32C_FAST_1.0 {
+  global:
+    crc32c_fast_append;
+    crc32c_fast_repeat;
+    crc32c_fast_supported;
+  local:
+    *;
+};
