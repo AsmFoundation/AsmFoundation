@@ -14,7 +14,8 @@ simple and an optimized C#, data from RAM ("Less is better") and bytes allocated
 - **CRC-32C:** the reflected polynomial `0x82F63B78`, initial value and final XOR `0xFFFFFFFF`.
   Every entry checks the standard check value first: `CRC-32C("123456789") = 0xE3069283`.
 - **Three inputs:**
-  - 64 bytes, a short message, where calling the checksum costs as much as computing it;
+  - 64 bytes, a short message, a few nanoseconds of work, where every instruction around the
+    eight `crc32` shows (the ladder below measures how much);
   - 1 MiB, a large buffer that stays in the core's own cache;
   - 64 MiB, data that must come from RAM (four times the CPU's 36 MB of L3, per thread).
 - **The bytes** are splitmix64 seeded with the size, each 64-bit output written little-endian, cut
@@ -193,6 +194,9 @@ results README gives what each rung is worth.
 
 The ladder's rungs are timed in every round like the other entries. The website's charts show
 `asm` and `rust`.
+
+[`machine-code.md`](machine-code.md) reads every entry's built code: how each reaches its checksum,
+how many `crc32` it runs per loop step, and the branches it takes on the 64-byte path.
 
 ## Running it
 

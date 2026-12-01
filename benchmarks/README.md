@@ -8,7 +8,17 @@ repo)"), whose results go on the website's [Benchmarks page](https://asmfoundati
 > asked for the first competition: "best achievable in python, rust, go, C#, nodejs - try to have them
 > implement the best possible for 1 core and 4 cores", with a simple and an optimized C#, data from RAM and
 > bytes allocated per operation. That is [`kernels/crc32c`](kernels/crc32c/README.md), measured in
-> [`results/`](results/). The other five kernels and the other languages (C++, Java, Zig) are not built yet.
+> [`results/`](results/). On 2026-12-01 the owner asked whether it was fair to the assembly. It was not
+> fair at 64 bytes:
+>
+> - the assembly entry was AsmSdk's teaching sample, which runs one `crc32` per loop step;
+> - it was the one entry timed from another language's loop.
+>
+> From the options shown, the owner picked "Asm written for speed", "Loops in own language" and "Read
+> the machine code". So CRC-32C now has an assembly kernel written for speed, every timing loop is in its
+> own language, a ladder times each change, and [`machine-code.md`](kernels/crc32c/machine-code.md)
+> reads every entry's code. The other five kernels and the other languages (C++, Java, Zig) are not
+> built yet.
 
 ## What the owner decided (2026-11-23)
 
@@ -28,7 +38,7 @@ Each kernel is one our assembly already performs, so every comparison has a real
 
 | Kernel | What it tests | Our assembly | Measured as |
 |---|---|---|---|
-| CRC-32C, 64 B to 64 MiB ([built](kernels/crc32c/README.md)) | a hardware instruction, kept busy; data from RAM | AsmSdk's Crc32C sample | checksums/s, GB/s, time per call, bytes allocated per call |
+| CRC-32C, 64 B to 64 MiB ([built](kernels/crc32c/README.md)) | a hardware instruction, kept busy; data from RAM | AsmSdk's Crc32C algorithm written for speed (`asm/fast`), and the sample itself on the ladder | checksums/s, GB/s, time per call, bytes allocated per call |
 | Keyed hash of a key | hash-table hashing | KvAsm's AES-NI hash, and its SipHash-2-4 | ns per key |
 | HPACK Huffman decoding | bit-level, branchy decoding | HttpAsm's and KvAsm's HPACK | MB/s |
 | HTTP/1.1 request parsing | text protocol parsing | HttpAsm's parser | requests/s |
@@ -81,6 +91,14 @@ The defaults the plan started from, and what building the first kernel changed (
     flag, checksums checked before and after. Each writes the same JSON lines.
   - It also counts the bytes its runtime allocates. The kernel's README has the protocol.
   - The assembly is still called from a native harness with no foreign-function layer in between.
+  - **Each entry's timing loop is written in its own language** (2026-12-01, the owner's pick "Loops in
+    own language"). The assembly's loop is assembly, called once per batch, as C#'s batch function is
+    C#. Until then the assembly was the one entry timed from another language's loop.
+  - **The entries timed by the Rust harness check themselves before timing** (the assembly, Rust and
+    their ladder rungs): every length from 0 to 4,096 bytes at 8 alignments against a reference. The
+    other entries are checked on the three inputs and the check value, as before.
+- **Reading the machine code** (2026-12-01): each kernel keeps a `machine-code.md` with what each
+  compiler or runtime made of its entry, so a figure can be explained from the code, not argued.
 - **The host: the i9-13900K natively on Windows,** instead of under Linux.
   - Windows can confine a process to chosen logical CPUs. Linux under WSL2 cannot keep a thread
     off the efficiency cores: Hyper-V places the VM's CPUs where it likes.
