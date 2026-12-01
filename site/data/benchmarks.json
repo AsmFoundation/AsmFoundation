@@ -5,7 +5,9 @@
 // Each row of a chart: label, value (in the chart's unit, within the axis), the text shown for it, "ours" for our
 // bar, "show" to print a rival's value on its bar too. "scale": "log" puts the axis on a log scale from "min"
 // to "max" (the owner's "Linear, log at 64 MiB": only where Python's seconds would flatten every other bar).
-// Every number is copied from the source it names.
+// Every number is copied from the source it names. The CRC-32C notes were corrected on 2026-12-01 (the owner's
+// "Correct it, say what's coming"): the 64-byte gap is the sample's code, not the call (Rust calls through a
+// pointer too), and the four-core notes say the Rust-harness entries trail; both stand until the rerun.
 {
   "charts": [
     {
@@ -76,7 +78,7 @@
         { "label": "Python", "value": 0.21, "text": "210k", "show": true }
       ],
       "ticks": [[0, "0"], [100, "100M"], [200, "200M"], [300, "300M"], [400, "400M"]],
-      "note": "Here the languages that inline the checksum win: the assembly is a library, and each call also pays a jump and size checks that inlined code skips, which at 64 bytes cost more than the checksum itself. Bytes allocated per call: JavaScript 16 (it boxes the 32-bit result), every other entry 0; Python's are not counted.",
+      "note": "Rust calls its checksum through a function pointer, as the assembly entry does; the gap is the code inside the call. Below 192 bytes AsmSdk's sample, the assembly here, runs one crc32 per loop step and reaches it through a dispatcher, where Rust's compiler unrolled eight per step; C# inlines its loop into the timing loop. Bytes allocated per call: JavaScript 16 (it boxes the 32-bit result), every other entry 0; Python's are not counted. The assembly entry is AsmSdk's teaching sample: an assembly kernel written for speed is being measured.",
       "source": "AsmFoundation benchmarks, CRC-32C, 2026-11-27: 12 paired rounds",
       "url": "https://github.com/AsmFoundation/AsmFoundation/tree/main/benchmarks/results/2026-11-27-i9-13900K-crc32c"
     },
@@ -130,6 +132,7 @@
         { "label": "Python", "value": 0.0349, "text": "0.0349 GB/s", "show": true }
       ],
       "ticks": [[0, "0"], [25, "25"], [50, "50"], [75, "75"], [100, "100 GB/s"]],
+      "note": "On four cores the assembly and Rust, both timed by the same Rust harness, trail C# and Go by 3 to 6%: their threads lose speed that C#'s and Go's keep. The harness is being reworked, and the rerun will show whether the gap stays.",
       "source": "AsmFoundation benchmarks, CRC-32C, 2026-11-27: 12 paired rounds",
       "url": "https://github.com/AsmFoundation/AsmFoundation/tree/main/benchmarks/results/2026-11-27-i9-13900K-crc32c"
     },
@@ -168,7 +171,7 @@
         { "label": "Python", "value": 7150, "text": "7.15 s", "show": true }
       ],
       "ticks": [[1, "1 ms"], [10, "10 ms"], [100, "100 ms"], [1000, "1 s"], [10000, "10 s"]],
-      "note": "Four cores share the memory: the fastest entries reach about 40 GB/s together and each checksum takes a third longer than on one core alone; the C# loop is too slow to notice.",
+      "note": "Four cores share the memory: the fastest entries reach about 40 GB/s together and each checksum takes a third longer than on one core alone; the C# loop is too slow to notice. On four cores the assembly and Rust, both timed by the same Rust harness, trail C# and Go by 3 to 6%: their threads lose speed that C#'s and Go's keep. The harness is being reworked, and the rerun will show whether the gap stays.",
       "source": "AsmFoundation benchmarks, CRC-32C, 2026-11-27: 12 paired rounds",
       "url": "https://github.com/AsmFoundation/AsmFoundation/tree/main/benchmarks/results/2026-11-27-i9-13900K-crc32c"
     }
