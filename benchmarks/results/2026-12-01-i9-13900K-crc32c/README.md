@@ -42,7 +42,7 @@ kernel's [README](../../kernels/crc32c/README.md) has the entries, the protocol 
     the first one for one core), at High priority with power throttling off;
   - `tools/guard` held their other hyperthreads (3, 5, 7 and 9) with `tpause` waits for the whole
     session.
-- **Code:** AsmFoundation 75b0caa.
+- **Code:** AsmFoundation 374e3a2.
 - **Tools:**
   - the .NET SDK 11.0.100, running the C# entry on .NET 10;
   - Rust 1.97.1;

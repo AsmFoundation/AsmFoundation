@@ -1,7 +1,7 @@
 # CRC-32C: the machine code behind the figures
 
 What each entry's compiler, runtime or author made of the checksum, read from the built entries of
-AsmFoundation 75b0caa (the owner's pick "Read the machine code", 2026-12-01). The owner had asked
+AsmFoundation 374e3a2 (the owner's pick "Read the machine code", 2026-12-01). The owner had asked
 why the assembly was slower almost everywhere. The figures alone could not say; the code can. It
 explains every 64-byte figure of the runs, and why the native entries tie from 1 MiB up.
 

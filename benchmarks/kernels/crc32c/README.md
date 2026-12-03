@@ -156,7 +156,7 @@ whatever it is written in, and no third-party native code or inline assembly.
   - there is no dispatcher: the library exports `crc32c_fast_supported()`, which the harness asks
     once.
 - **AsmSdk's sample stays in the run** (`asm/lib`), on the ladder below. Its sources
-  (`asm/lib/crc32c.asm`, `include/crc32c.inc`, `crc32c.map`) are AsmSdk 7c4ad4f's
+  (`asm/lib/crc32c.asm`, `include/crc32c.inc`, `crc32c.map`) are AsmSdk 9e66693's
   `samples/Crc32C` files, unchanged:
 
   | File | SHA-256 |
