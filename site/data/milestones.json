@@ -14,6 +14,6 @@
     { "date": "2026-11-23", "title": "HttpAsm begins", "text": "HTTP/1.1, /2 and /3, written from the RFC files.", "repo": "HttpAsm", "commit": "b963183" },
     { "date": "2026-11-24", "title": "AsmSdk: WebAssembly", "text": "The third target, after x86-64 and ARM64: modules, WASI programs and .NET WebAssembly apps.", "repo": "AsmSdk", "commit": "5ea495e" },
     { "date": "2026-11-26", "title": "AsmSdk 0.4.0", "text": "WebAssembly, C# bindings and a C header from PROTO lines, programs, and dotnet new templates.", "repo": "AsmSdk", "commit": "a9de40b" },
-    { "date": "2026-12-04", "title": "AsmSdk 0.5.0", "text": "C#, F# and Visual Basic apps take assembly by project or by package, through package chains; F# bindings; every dotnet command tested.", "repo": "AsmSdk", "commit": "2a470bc" }
+    { "date": "2026-12-04", "title": "AsmSdk 0.5.0", "text": "C#, F# and Visual Basic apps take assembly by project or by package, through package chains; F# bindings; every dotnet command tested.", "repo": "AsmSdk", "commit": "911375a" }
   ]
 }
