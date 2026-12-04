@@ -38,14 +38,15 @@
     {
       "name": "AsmSdk",
       "status": "rel",
-      "stamp": "Released 0.4.0",
-      "date": "2026-11-26",
+      "stamp": "Released 0.5.0",
+      "date": "2026-12-04",
       "summary": "Assembly projects on MSBuild and NuGet",
       "features": [
         ".asmproj next to .csproj, built with dotnet build",
         "NASM for x64, GNU syntax for ARM64, LLVM's for WebAssembly",
         "Windows, Linux and macOS on x64 and ARM64, and WebAssembly for browsers and WASI",
-        "C# bindings and a C header from each function's PROTO line",
+        "C# and F# bindings and a C header from each function's PROTO line",
+        "C#, F# and Visual Basic apps take it by project or package, through package chains",
         "The assembler and linker restore from NuGet"
       ],
       "factsTitle": "Facts",
@@ -57,7 +58,7 @@
       ],
       "getLabel": "Install, in global.json",
       "getLanguage": "json",
-      "get": ["{ \"msbuild-sdks\": { \"AsmFoundation.Sdk\": \"0.4.0\" } }"],
+      "get": ["{ \"msbuild-sdks\": { \"AsmFoundation.Sdk\": \"0.5.0\" } }"],
       "links": [
         { "text": "Documentation", "url": "https://asmfoundation.github.io/AsmSdk/" },
         { "text": "Repository", "url": "https://github.com/AsmFoundation/AsmSdk" }
@@ -115,12 +116,12 @@
     {
       "name": "AsmClaudeMarketplace",
       "status": "rel",
-      "stamp": "asmsdk plugin 0.4.0",
-      "date": "2026-11-26",
+      "stamp": "asmsdk plugin 0.5.0",
+      "date": "2026-12-04",
       "summary": "Claude Code plugins that teach coding agents this ecosystem",
       "features": [
         "The asmsdk plugin: the SDK's rules and recipes",
-        "A project linter with 67 checks, judged per OS and SDK version",
+        "A project linter with 75 checks, judged per OS and SDK version, .NET consumers included",
         "A project scaffolder"
       ],
       "factsTitle": "Evaluated",

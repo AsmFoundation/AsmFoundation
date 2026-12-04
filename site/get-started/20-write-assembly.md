@@ -7,7 +7,7 @@ AsmSdk builds `.asmproj` projects with `dotnet build`, for Windows, Linux and ma
 ### Name the SDK
 
 ```json title="global.json"
-{ "msbuild-sdks": { "AsmFoundation.Sdk": "0.4.0" } }
+{ "msbuild-sdks": { "AsmFoundation.Sdk": "0.5.0" } }
 ```
 
 **global.json** names the SDK. MSBuild fetches it from nuget.org, with the assembler and linker for your machine.
