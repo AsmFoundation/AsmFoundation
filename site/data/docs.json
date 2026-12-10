@@ -46,12 +46,18 @@
     },
     {
       "name": "HttpAsm",
-      "home": "github.com/AsmFoundation/HttpAsm",
-      "url": "https://github.com/AsmFoundation/HttpAsm",
+      "home": "asmfoundation.github.io/HttpAsm",
+      "url": "https://asmfoundation.github.io/HttpAsm/",
       "entries": [
-        { "title": "The design: decisions, architecture, milestones", "url": "https://github.com/AsmFoundation/HttpAsm/blob/main/docs/DESIGN.md", "kind": "plan" },
-        { "title": "The requirements, extracted from the RFCs", "url": "https://github.com/AsmFoundation/HttpAsm/blob/main/specs/requirements.tsv", "kind": "reference" },
-        { "title": "The measurements", "url": "https://github.com/AsmFoundation/HttpAsm/blob/main/benchmarks/README.md", "kind": "evidence" }
+        { "title": "What HttpAsm is", "url": "https://asmfoundation.github.io/HttpAsm/guide/index.html", "kind": "guide" },
+        { "title": "Getting started: build it, run the tests, run a first server", "url": "https://asmfoundation.github.io/HttpAsm/guide/getting-started.html", "kind": "guide" },
+        { "title": "Serving HTTP", "url": "https://asmfoundation.github.io/HttpAsm/guide/server.html", "kind": "guide" },
+        { "title": "HTTP/3", "url": "https://asmfoundation.github.io/HttpAsm/guide/http3.html", "kind": "guide" },
+        { "title": "The C ABI, section by section", "url": "https://asmfoundation.github.io/HttpAsm/reference/index.html", "kind": "reference" },
+        { "title": "Architecture and its decisions", "url": "https://asmfoundation.github.io/HttpAsm/architecture/index.html", "kind": "design" },
+        { "title": "How HttpAsm is proven: the requirement registry, conformance, fuzzing, coverage, mutation", "url": "https://asmfoundation.github.io/HttpAsm/proof/index.html", "kind": "evidence" },
+        { "title": "Benchmarks", "url": "https://asmfoundation.github.io/HttpAsm/benchmarks/index.html", "kind": "evidence" },
+        { "title": "Articles", "url": "https://asmfoundation.github.io/HttpAsm/articles/index.html", "kind": "article" }
       ]
     },
     {
