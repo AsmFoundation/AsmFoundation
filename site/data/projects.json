@@ -97,18 +97,21 @@
       "summary": "HTTP/1.1, /2 and /3, written from the RFCs",
       "features": [
         "A server and a client on Linux x64, one epoll worker per core",
-        "A protocol core that does no I/O",
-        "HTTP/3 with its own QUIC and TLS, planned"
+        "TLS 1.3 and 1.2, QUIC and HTTP/3 of its own, both roles",
+        "A protocol core that does no I/O"
       ],
       "factsTitle": "Checked by",
       "facts": [
         ["h2spec", "146 of 146"],
+        ["h3spec", "83 of 86 cases run, none failing"],
+        ["QUIC interop runner", "both roles, against 16 clients and 17 servers"],
         ["Each RFC requirement", "a test that names it, or a deferral with a reason"],
         ["Release", "not yet"]
       ],
       "getLabel": "Source",
       "get": ["github.com/AsmFoundation/HttpAsm"],
       "links": [
+        { "text": "Documentation", "url": "https://asmfoundation.github.io/HttpAsm/" },
         { "text": "Repository", "url": "https://github.com/AsmFoundation/HttpAsm" },
         { "text": "The design", "url": "https://github.com/AsmFoundation/HttpAsm/blob/main/docs/DESIGN.md" }
       ]
