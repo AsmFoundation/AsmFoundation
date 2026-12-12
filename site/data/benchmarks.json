@@ -10,6 +10,11 @@
 // and "Read the machine code": the assembly is AsmSdk's algorithm written for speed with its timing loop in
 // assembly, and Rust's loop is Rust's own. The run of 2026-11-27 timed AsmSdk's teaching sample from a Rust loop;
 // its results README stays in the repository.
+// HttpAsm's two HTTP/3 charts (the owner's pick of 2026-12-12, "Ratio charts, one core") are both one-core: each
+// rival's server CPU as a multiple of HttpAsm's in the same paired rounds, the verdicts of HttpAsm's results file of
+// 2026-12-11 as they stand there (the geometric mean of the rounds' ratios). Their four-core counterparts are to be
+// measured and put to the owner ("Measure four cores and suggest them"): only nginx, h2o and msquic run more than one
+// thread; quiche's, ngtcp2's and OpenSSL's servers are one-thread examples.
 {
   "charts": [
     {
@@ -65,6 +70,40 @@
       "ticks": [[0, "0"], [250000, "250k"], [500000, "500k"], [750000, "750k"], [1000000, "1M"]],
       "source": "GrpcAsm, 2026-11-20: 12 paired rounds, both servers saturated",
       "url": "https://github.com/AsmFoundation/GrpcAsm/blob/main/benchmarks/endtoend/2026-11-20-aspnet/README.md"
+    },
+    {
+      "title": "HTTP/3 answers on one core",
+      "question": "Server CPU a request for 128-octet answers, as a multiple of HttpAsm's in the same rounds; more means HttpAsm costs less",
+      "max": 20,
+      "rows": [
+        { "label": "HttpAsm", "value": 1, "text": "1x", "ours": true },
+        { "label": "quiche", "value": 18.3, "text": "18.3x", "show": true },
+        { "label": "msquic", "value": 8.67, "text": "8.67x", "show": true },
+        { "label": "nginx", "value": 3.85, "text": "3.85x", "show": true },
+        { "label": "h2o", "value": 2.89, "text": "2.89x", "show": true },
+        { "label": "ngtcp2", "value": 1.91, "text": "1.91x", "show": true }
+      ],
+      "ticks": [[0, "0"], [5, "5x"], [10, "10x"], [15, "15x"], [20, "20x"]],
+      "note": "Each server on one CPU under h2load's HTTP/3, at an Ethernet's MTU; HttpAsm's own cost was 0.86 to 0.98 µs a request across the pairs. msquic has no HTTP/3: its pair ran HTTP/0.9 over QUIC, under quicbench's load.",
+      "source": "HttpAsm, 2026-12-11: five paired rounds of 8 s for each server",
+      "url": "https://github.com/AsmFoundation/HttpAsm/blob/main/benchmarks/results/2026-12-11-1023-h3-rivals.md"
+    },
+    {
+      "title": "New HTTP/3 connections on one core",
+      "question": "Server CPU a new connection, 2,000 at 500 a second, as a multiple of HttpAsm's in the same rounds; more means HttpAsm costs less",
+      "max": 3,
+      "rows": [
+        { "label": "HttpAsm", "value": 1, "text": "1x", "ours": true },
+        { "label": "OpenSSL", "value": 2.93, "text": "2.93x", "show": true },
+        { "label": "ngtcp2", "value": 2.54, "text": "2.54x", "show": true },
+        { "label": "nginx", "value": 2.30, "text": "2.30x", "show": true },
+        { "label": "quiche", "value": 1.74, "text": "1.74x", "show": true },
+        { "label": "h2o", "value": 1.25, "text": "1.25x", "show": true }
+      ],
+      "ticks": [[0, "0"], [1, "1x"], [2, "2x"], [3, "3x"]],
+      "note": "HttpAsm's own cost was 105 to 130 µs a connection across the pairs. OpenSSL's demo server holds one connection at a time, so its pair made 500 connections one after another (HttpAsm 180 µs, OpenSSL 540).",
+      "source": "HttpAsm, 2026-12-11: five paired rounds of 8 s for each server",
+      "url": "https://github.com/AsmFoundation/HttpAsm/blob/main/benchmarks/results/2026-12-11-1023-h3-rivals.md"
     },
     {
       "title": "CRC-32C of 64 bytes, one core",
