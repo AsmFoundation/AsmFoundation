@@ -15,7 +15,7 @@
         { "title": "Programs: run, publish, pack as a tool", "url": "https://asmfoundation.github.io/AsmSdk/guide/programs.html", "kind": "guide" },
         { "title": "References and packages", "url": "https://asmfoundation.github.io/AsmSdk/guide/references-and-packages.html", "kind": "guide" },
         { "title": "The .asmproj reference", "url": "https://asmfoundation.github.io/AsmSdk/asmproj.html", "kind": "reference" },
-        { "title": "Examples: CRC-32C, WordCount, HexDump", "url": "https://asmfoundation.github.io/AsmSdk/examples/index.html", "kind": "examples" },
+        { "title": "Examples: seven small programs, and six in depth", "url": "https://asmfoundation.github.io/AsmSdk/examples/index.html", "kind": "examples" },
         { "title": "C# and assembly, side by side", "url": "https://asmfoundation.github.io/AsmSdk/articles/csharp-and-assembly.html", "kind": "article" },
         { "title": "Troubleshooting", "url": "https://asmfoundation.github.io/AsmSdk/guide/troubleshooting.html", "kind": "guide" }
       ]
