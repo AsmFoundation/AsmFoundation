@@ -33,7 +33,8 @@ jobs:
         env:
           # raises the GitHub API's rate limit for the commit history; the job's own token suffices for public data
           ASMF_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: dotnet run site/build.cs -- --out "$RUNNER_TEMP/site"
+        # the Google Analytics tag is passed only here, so local builds and previews are never counted as visits
+        run: dotnet run site/build.cs -- --out "$RUNNER_TEMP/site" --analytics G-YZL9039JDR
 
       - name: Publish
         # only main publishes; a build from a branch (workflow_dispatch) only proves the site still builds

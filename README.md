@@ -37,6 +37,9 @@ dotnet run site/build.cs -- --offline     # without network: the About log lists
 dotnet run site/build.cs -- --out <dir>   # somewhere else (the folder is deleted and recreated)
 ```
 
+The published build also passes `--analytics <measurement ID>`, which puts the Google Analytics tag on every page.
+Leave it out locally, or your own previews count as visits.
+
 Pages link to each other relatively, so `_site/index.html` opens from disk. A static file server shows it
 exactly as GitHub does, including the 404 page, which uses root-relative links.
 

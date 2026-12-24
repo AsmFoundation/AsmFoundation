@@ -13,6 +13,8 @@
 //   dotnet run site/build.cs                    build into _site/
 //   dotnet run site/build.cs -- --out <dir>     build into <dir> (deleted and recreated)
 //   dotnet run site/build.cs -- --offline       skip the GitHub API: the About log lists only the milestones
+//   dotnet run site/build.cs -- --analytics <id>  put the Google Analytics tag with this measurement ID on every
+//                                               page; only site.yml passes it, so previews count no visits
 //
 // Inputs, all under site/:
 //   layout.html        the shell every page shares: head, navigation, footer. {{placeholders}} are filled per page.
@@ -66,13 +68,17 @@ sealed class BuildException(string message, Exception? inner = null) : Exception
 /// <see cref="Parse"/> refuses any folder that contains the sources.</param>
 /// <param name="Offline">True to skip the GitHub API; the About log then lists only the curated milestones.
 /// Use it without network, never for a published build.</param>
-sealed record BuildOptions(string SiteDirectory, string OutputDirectory, bool Offline)
+/// <param name="AnalyticsId">The Google Analytics measurement ID (<c>G-</c>, then capital letters and digits) whose tag
+/// goes on every page, or null for no tag. Only the published build should pass one: with it, every local
+/// preview counts as a visit.</param>
+sealed record BuildOptions(string SiteDirectory, string OutputDirectory, bool Offline, string? AnalyticsId)
 {
     /// <summary>Reads the command line and locates the sources from the script's own folder.</summary>
     /// <param name="args">The arguments after <c>--</c> on the <c>dotnet run</c> command line.</param>
     /// <returns>The options, with absolute paths.</returns>
     /// <exception cref="BuildException">The site folder has no layout.html, an argument is unknown, <c>--out</c> has no
-    /// folder, or the output folder is the site folder or contains it (the build would delete its own sources).</exception>
+    /// folder, <c>--analytics</c> has no measurement ID, or the output folder is the site folder or contains it (the build
+    /// would delete its own sources).</exception>
     public static BuildOptions Parse(string[] args)
     {
         // A file-based app knows its source folder; fall back to ./site for hosts that do not say.
@@ -82,6 +88,7 @@ sealed record BuildOptions(string SiteDirectory, string OutputDirectory, bool Of
             throw new BuildException($"{site} has no layout.html: run `dotnet run site/build.cs` from the repository root.");
         var output = Path.Combine(Path.GetDirectoryName(site)!, "_site");
         var offline = false;
+        string? analytics = null;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -89,7 +96,10 @@ sealed record BuildOptions(string SiteDirectory, string OutputDirectory, bool Of
                 case "--out" when i + 1 < args.Length: output = Path.GetFullPath(args[++i]); break;
                 case "--out": throw new BuildException("--out needs a folder.");
                 case "--offline": offline = true; break;
-                default: throw new BuildException($"Unknown argument '{args[i]}'. The options are --out <dir> and --offline.");
+                // The ID goes into a script on every page as it is, so anything but a measurement ID stops the build here.
+                case "--analytics" when i + 1 < args.Length && Regex.IsMatch(args[i + 1], @"\AG-[A-Z0-9]+\z"): analytics = args[++i]; break;
+                case "--analytics": throw new BuildException("--analytics needs a measurement ID, such as G-ABC123XYZ.");
+                default: throw new BuildException($"Unknown argument '{args[i]}'. The options are --out <dir>, --offline and --analytics <id>.");
             }
         }
         // The output folder is deleted before writing: refuse one that would take the sources with it.
@@ -98,7 +108,7 @@ sealed record BuildOptions(string SiteDirectory, string OutputDirectory, bool Of
         if (string.Equals(siteDir, outDir, StringComparison.OrdinalIgnoreCase)
             || siteDir.StartsWith(outDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
             throw new BuildException($"--out {output} contains the site's sources; give the output a folder of its own.");
-        return new BuildOptions(site, output, offline);
+        return new BuildOptions(site, output, offline, analytics);
     }
 }
 
@@ -146,7 +156,9 @@ static class Site
         var data = new DataSet(Path.Combine(o.SiteDirectory, "data"));
         var history = o.Offline ? null : await GitHubHistory.FetchAsync(CancellationToken.None);
         var parts = new Parts(o, data, history);
-        var layout = File.ReadAllText(Path.Combine(o.SiteDirectory, "layout.html"));
+        // The tag is the same on every page, so it goes into the layout once, before any page is rendered.
+        var layout = File.ReadAllText(Path.Combine(o.SiteDirectory, "layout.html"))
+            .Replace("{{analytics}}", Layout.AnalyticsTag(o.AnalyticsId));
 
         var files = new SortedDictionary<string, string>(StringComparer.Ordinal);  // output-relative path -> content
         foreach (var path in Directory.GetFiles(Path.Combine(o.SiteDirectory, "pages"), "*.html").Order(StringComparer.Ordinal))
@@ -290,6 +302,21 @@ static class Layout
 
     /// <summary>What the site's card shows, for readers who cannot see it.</summary>
     const string DefaultCardAlt = "AsmFoundation: hand-written x86-64 assembly, the services clouds run on, free under Apache-2.0. Beside it, KvAsm's AES-NI key hash in NASM: ten AES rounds.";
+
+    /// <summary>Google's tag for one Analytics property: it reports each page view to Google and sets Google's cookies.</summary>
+    /// <param name="id">The measurement ID, or null for a build that counts no visits.</param>
+    /// <returns>The script elements for the page's head, or an empty string when <paramref name="id"/> is null.</returns>
+    /// <remarks>The ID is written into the script unescaped, so it must come from <see cref="BuildOptions.Parse"/>, which
+    /// lets only a measurement ID through.</remarks>
+    public static string AnalyticsTag(string? id) => id is null ? "" : $$"""
+        <script async src="https://www.googletagmanager.com/gtag/js?id={{id}}"></script>
+        <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+        gtag('config', '{{id}}');
+        </script>
+        """;
 
     /// <summary>Renders one page: its generated parts, then the layout around it, then the root prefix everywhere.</summary>
     /// <param name="layout">The text of layout.html.</param>
