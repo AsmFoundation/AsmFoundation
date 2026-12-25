@@ -11,11 +11,12 @@
         { "title": "Getting started: a library, a program and a C# caller", "url": "https://asmfoundation.github.io/AsmSdk/guide/getting-started.html", "kind": "guide" },
         { "title": "Platforms and runtime identifiers", "url": "https://asmfoundation.github.io/AsmSdk/guide/platforms.html", "kind": "guide" },
         { "title": "WebAssembly: modules, WASI programs and .NET WebAssembly apps", "url": "https://asmfoundation.github.io/AsmSdk/guide/webassembly.html", "kind": "guide" },
+        { "title": "WebAssembly with SIMD, threads and the graphics chip", "url": "https://asmfoundation.github.io/AsmSdk/examples/gears.html", "kind": "guide" },
         { "title": "Calling assembly from .NET", "url": "https://asmfoundation.github.io/AsmSdk/guide/interop.html", "kind": "guide" },
         { "title": "Programs: run, publish, pack as a tool", "url": "https://asmfoundation.github.io/AsmSdk/guide/programs.html", "kind": "guide" },
         { "title": "References and packages", "url": "https://asmfoundation.github.io/AsmSdk/guide/references-and-packages.html", "kind": "guide" },
         { "title": "The .asmproj reference", "url": "https://asmfoundation.github.io/AsmSdk/asmproj.html", "kind": "reference" },
-        { "title": "Examples: seven small programs, and six in depth", "url": "https://asmfoundation.github.io/AsmSdk/examples/index.html", "kind": "examples" },
+        { "title": "Examples: eight small programs, and six in depth", "url": "https://asmfoundation.github.io/AsmSdk/examples/index.html", "kind": "examples" },
         { "title": "C# and assembly, side by side", "url": "https://asmfoundation.github.io/AsmSdk/articles/csharp-and-assembly.html", "kind": "article" },
         { "title": "Troubleshooting", "url": "https://asmfoundation.github.io/AsmSdk/guide/troubleshooting.html", "kind": "guide" }
       ]
